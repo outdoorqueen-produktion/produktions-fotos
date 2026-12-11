@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#383e42">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Prod-Fotos">
+<title>Produktions-Fotos</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="row">
+      <div class="tl">
+        <button class="back" id="back" hidden>‹ Zurück</button>
+        <h1 id="ttl">Produktions-Fotos</h1>
+      </div>
+      <button class="who" id="who" hidden></button>
+    </div>
+  </header>
+
+  <main>
+    <!-- Anmelden -->
+    <section class="view" id="v-login">
+      <div class="card center">
+        <h2>Willkommen</h2>
+        <p>Melde dich einmalig mit deinem Microsoft-Konto an. Danach bleibst du angemeldet.</p>
+        <button class="big" id="loginBtn">Mit Microsoft anmelden</button>
+        <p class="err" id="loginErr"></p>
+      </div>
+    </section>
+
+    <!-- Scannen -->
+    <section class="view" id="v-scan">
+      <div class="scan">
+        <div id="reader" class="reader"></div>
+        <p class="hint" id="camHint">Barcode auf dem Laufzettel in den Rahmen halten.</p>
+        <div class="or">
+          <input id="manual" autocomplete="off" autocapitalize="characters" placeholder="Nummer eintippen" aria-label="Auftragsnummer">
+          <button id="go">OK</button>
+        </div>
+      </div>
+      <div id="recentWrap" hidden>
+        <p class="sub">Zuletzt auf diesem Gerät</p>
+        <div class="chips" id="recent"></div>
+      </div>
+    </section>
+
+    <!-- Schritt wählen -->
+    <section class="view" id="v-order">
+      <div class="card">
+        <div class="lbl">Auftrag</div>
+        <h2 class="ono" id="oNo"></h2>
+        <button class="link" id="wrong">Falsche Nummer? Neu scannen</button>
+      </div>
+      <p class="sub">Welchen Schritt fotografierst du?</p>
+      <div class="steps" id="steps"></div>
+    </section>
+
+    <!-- Fotos -->
+    <section class="view" id="v-shot">
+      <div class="card">
+        <h2 id="sStep"></h2>
+        <div class="for" id="sFor"></div>
+        <div id="prev"></div>
+        <label class="big cam">
+          <span id="camLbl">Foto aufnehmen</span>
+          <input type="file" accept="image/*" capture="environment" id="file">
+        </label>
+        <label class="ghostbtn cam">Aus Galerie wählen
+          <input type="file" accept="image/*" multiple id="gallery">
+        </label>
+        <textarea id="note" placeholder="Bemerkung (optional), z. B. ‚1 Profil zerkratzt, ersetzt‘"></textarea>
+        <button class="big save" id="save" disabled>Hochladen</button>
+        <p class="status" id="status"></p>
+      </div>
+    </section>
+
+    <!-- Fertig -->
+    <section class="view" id="v-done">
+      <div class="done">
+        <svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+        <h2>Gespeichert</h2>
+        <p id="dTxt"></p>
+        <a id="dLink" href="#" target="_blank" rel="noopener" hidden>In SharePoint öffnen</a>
+      </div>
+      <button class="ghostbtn" id="again">Weiterer Schritt für diesen Auftrag</button>
+      <button class="big" id="next">Nächsten Laufzettel scannen</button>
+    </section>
+  </main>
+  <div class="toast" id="toast" role="status"></div>
+  <div class="demo" id="demoBar" hidden>Demo-Modus: es wird nichts hochgeladen</div>
+</div>
+
+<script src="config.js"></script>
+<script src="auth.js"></script>
+<script src="graph.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
