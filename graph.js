@@ -70,5 +70,29 @@
     } catch (e) { return null; }
   }
 
-  window.Graph = { upload, folderUrl, driveId };
+  // Fotos der letzten Tage aus der Bibliothek: [{o, step, at}]
+  // "step" ist der Schritt-Name (Spalte Schritt) oder wird aus dem Dateinamen gelesen.
+  async function recentPhotos(days) {
+    const d = await driveId();
+    const since = new Date(Date.now() - days * 864e5).toISOString();
+    const sel = [C.columns.order, C.columns.step, 'FileLeafRef', 'Created'].join(',');
+    let url = '/drives/' + d + '/list/items?$top=500&$expand=fields($select=' + sel + ')' +
+      '&$filter=' + encodeURIComponent("fields/Created ge '" + since + "'");
+    const out = [];
+    for (let page = 0; url && page < 20; page++) {
+      const j = await g(url, { headers: { Prefer: 'HonorNonIndexedQueriesWarningMayFailRandomly' } });
+      for (const it of j.value || []) {
+        const f = it.fields || {}, name = f.FileLeafRef || '';
+        if (!/\.jpe?g$/i.test(name)) continue; // Ordner überspringen
+        const o = f[C.columns.order] || name.split('_')[0];
+        let step = f[C.columns.step];
+        if (!step) { const s = C.steps.find(x => name.split('_')[1] === x.file); step = s && s.name; }
+        if (o && step) out.push({ o, step, at: new Date(f.Created || it.createdDateTime) });
+      }
+      url = j['@odata.nextLink'];
+    }
+    return out;
+  }
+
+  window.Graph = { upload, folderUrl, driveId, recentPhotos };
 })();

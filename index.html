@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="style.css?v=1.1.0">
+<link rel="stylesheet" href="style.css?v=1.2.0">
 </head>
 <body>
 <div class="app">
@@ -39,7 +39,7 @@
     <!-- Scannen -->
     <section class="view" id="v-scan">
       <div class="scan">
-        <div id="reader" class="reader"></div>
+        <div class="readerbox"><div id="reader" class="reader"></div><div class="frame"></div></div>
         <p class="hint" id="camHint">Auftragsnummer (AB26-…) oder Barcode in den Rahmen halten.</p>
         <button class="big" id="ocrBtn">Nummer lesen</button>
         <label class="ghostbtn dark cam" id="ocrPhoto" hidden>Laufzettel fotografieren
@@ -62,6 +62,19 @@
           <button class="ghostbtn" id="ocrAgain">Nochmal lesen</button>
         </div>
       </div>
+    </section>
+
+    <!-- Übersicht -->
+    <section class="view" id="v-list">
+      <div class="lhead">
+        <span id="lInfo">Letzte 14 Tage</span>
+        <button class="link" id="lRefresh">Aktualisieren</button>
+      </div>
+      <div class="seg" id="lFilter">
+        <button data-f="open" class="on">In Arbeit</button><button data-f="done">Versandbereit</button><button data-f="all">Alle</button>
+      </div>
+      <input id="lSearch" class="search" inputmode="numeric" placeholder="Suchen, z. B. 00050" aria-label="Auftrag suchen">
+      <div id="list"></div>
     </section>
 
     <!-- Schritt wählen -->
@@ -107,15 +120,19 @@
     </section>
   </main>
   <p class="ver" id="ver"></p>
+  <nav class="tabs" id="tabs">
+    <button data-t="scan" class="on"><svg viewBox="0 0 24 24"><path d="M3 7V4h3M18 4h3v3M21 17v3h-3M6 20H3v-3M7 12h10"/></svg>Scannen</button>
+    <button data-t="list"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Übersicht</button>
+  </nav>
   <div class="toast" id="toast" role="status"></div>
   <div class="demo" id="demoBar" hidden>Demo-Modus: es wird nichts hochgeladen</div>
 </div>
 
-<script src="config.js?v=1.1.0"></script>
-<script src="auth.js?v=1.1.0"></script>
-<script src="graph.js?v=1.1.0"></script>
-<script src="ocr.js?v=1.1.0"></script>
+<script src="config.js?v=1.2.0"></script>
+<script src="auth.js?v=1.2.0"></script>
+<script src="graph.js?v=1.2.0"></script>
+<script src="ocr.js?v=1.2.0"></script>
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="app.js?v=1.1.0"></script>
+<script src="app.js?v=1.2.0"></script>
 </body>
 </html>

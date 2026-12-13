@@ -1,7 +1,7 @@
 // Einstellungen der Produktions-Foto-App.
 // Nur diese Datei muss angepasst werden.
 window.APP_CONFIG = {
-  appVersion: '1.1.0',
+  appVersion: '1.2.0',
 
   // Aus der App-Registrierung in Microsoft Entra (Übersicht-Seite)
   tenantId: '2389f1c8-0fae-4d3f-8c7e-301d642ad555',
@@ -20,7 +20,7 @@ window.APP_CONFIG = {
     { key: 'kleinteile',    name: 'Kleinteile',    file: 'Kleinteile',    hint: 'Schrauben, Beschläge, Zubehör vollständig' },
     { key: 'gesaegt',       name: 'Gesägt',        file: 'Gesaegt',       hint: 'Profile auf Maß, auf dem Wagen' },
     { key: 'verpackt',      name: 'Verpackt',      file: 'Verpackt',      hint: 'Foliert und etikettiert' },
-    { key: 'versandbereit', name: 'Versandbereit', file: 'Versandbereit', hint: 'Draußen am Ladeplatz' }
+    { key: 'versandbereit', name: 'Versandbereit', short: 'Versand', file: 'Versandbereit', hint: 'Draußen am Ladeplatz' }
   ],
 
   // Format der Auftragsnummer. NUR Nummern in genau diesem Format werden akzeptiert

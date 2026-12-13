@@ -66,6 +66,12 @@ orderPattern: 'AB\\d{2}-\\d{5}'
 - **Intypen**: AB staat er al voor. Je typt alleen 7 cijfers; het streepje komt er vanzelf bij.
 - De herkenning (Tesseract.js) draait op de telefoon zelf. Bij de eerste keer wordt ± 5 MB van cdn.jsdelivr.net geladen.
 
+## Übersicht (overzicht)
+
+Tabblad **Übersicht** onderin: alle orders waarvan in de laatste 14 dagen foto's zijn gemaakt, op alle telefoons samen, met per order welke stappen al klaar zijn. Filters: *In Arbeit*, *Versandbereit* en *Alle*. Zoeken kan op een deel van het nummer.
+De gegevens komen uit de SharePoint-bibliotheek, dus er is geen BC-koppeling voor nodig. Leverweek en statuscode uit BC volgen in fase 2.
+Tip voor later: indexeer in de bibliotheek ook de kolom *Erstellt* (Bibliothekseinstellungen → Indizierte Spalten). Dan blijft het overzicht ook bij meer dan 5.000 foto's snel.
+
 ## Updates en testen
 
 - `main` = de versie voor de werkvloer (GitHub Pages).

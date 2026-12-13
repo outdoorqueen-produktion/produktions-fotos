@@ -11,7 +11,13 @@ if (DEMO) {
   window.Auth = { handleRedirect: async () => null, isSignedIn: () => true, user: () => ({ name: 'Demo Benutzer' }), login() {}, logout() { location.reload(); }, getToken: async () => 'demo' };
   window.Graph = {
     upload: (o, s, b, f) => new Promise(r => setTimeout(() => r({ item: { name: f }, metaOk: true }), 700)),
-    folderUrl: async () => null
+    folderUrl: async () => null,
+    recentPhotos: async () => {
+      // Beispieldaten für die Übersicht
+      const h = n => new Date(Date.now() - n * 36e5), S = ['Kleinteile', 'Gesägt', 'Verpackt', 'Versandbereit'];
+      return [[48, 4, 70], [52, 3, 5], [57, 2, 3], [61, 1, 1], [63, 2, 26], [44, 4, 30], [66, 1, 0.5]]
+        .flatMap(([n, k, a]) => S.slice(0, k).map((st, i) => ({ o: 'AB26-000' + n, step: st, at: h(a + (k - i) * 3) })));
+    }
   };
 }
 
@@ -19,7 +25,7 @@ if (DEMO) {
 let order = null, step = null, photos = [], hist = [], busy = false;
 let scanner = null, scanning = false;
 
-const TITLES = { login: 'Produktions-Fotos', scan: 'Laufzettel scannen', order: 'Schritt wählen', shot: 'Fotos', done: 'Fertig' };
+const TITLES = { login: 'Produktions-Fotos', list: 'Übersicht', scan: 'Laufzettel scannen', order: 'Schritt wählen', shot: 'Fotos', done: 'Fertig' };
 
 function show(v, push) {
   const cur = document.querySelector('.view.on');
@@ -28,6 +34,9 @@ function show(v, push) {
   document.querySelectorAll('.view').forEach(e => e.classList.toggle('on', e.id === 'v-' + v));
   $('ttl').textContent = TITLES[v];
   $('back').hidden = !(v === 'order' || v === 'shot') || busy;
+  document.body.classList.toggle('notabs', !(v === 'scan' || v === 'list'));
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === v));
+  if (v === 'list') loadOverview(false);
   if (v === 'scan') startScanner(); else stopScanner();
   window.scrollTo(0, 0);
 }
@@ -116,7 +125,7 @@ async function startScanner() {
     }
     scanning = true;
     await scanner.start({ facingMode: 'environment' },
-      { fps: 10, videoConstraints: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }, qrbox: (w, h) => ({ width: Math.floor(w * 0.85), height: Math.floor(Math.min(h, w) * 0.45) }) },
+      { fps: 10, videoConstraints: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } } },
       txt => {
         const o = normalize(txt);
         if (!o) { toast('Ungültige Nummer – nur AB-Auftragsnummern (z. B. AB26-00050).'); return; }
@@ -141,6 +150,55 @@ async function stopScanner() {
   try { await scanner.stop(); } catch (e) {}
 }
 
+// ---- Übersicht: welche Aufträge sind wie weit (aus SharePoint, alle Geräte) ----
+const OV_DAYS = 14;
+let ov = null, ovLoading = null, ovFilter = 'open';
+const stepKey = name => (C.steps.find(s => s.name === name) || {}).key;
+function ovOrders() {
+  const m = new Map();
+  for (const r of (ov && ov.rows) || []) {
+    if (!isValid(r.o)) continue;
+    let e = m.get(r.o);
+    if (!e) m.set(r.o, e = { o: r.o, steps: new Set(), last: r.at, n: 0 });
+    const k = stepKey(r.step); if (k) e.steps.add(k);
+    if (r.at > e.last) e.last = r.at;
+    e.n++;
+  }
+  return [...m.values()];
+}
+function ovSteps(o) { const e = ovOrders().find(x => x.o === o); return e ? [...e.steps] : []; }
+function ago(d) {
+  const min = Math.round((Date.now() - d) / 6e4);
+  if (min < 60) return 'vor ' + Math.max(1, min) + ' Min.';
+  const h = Math.round(min / 60); if (h < 24) return 'vor ' + h + ' Std.';
+  const t = Math.round(h / 24); return 'vor ' + t + (t > 1 ? ' Tagen' : ' Tag');
+}
+async function loadOverview(force) {
+  if (ov && !force && Date.now() - ov.loaded < 60e3) { renderOverview(); return; }
+  if (!ovLoading) {
+    $('lInfo').textContent = 'Wird geladen …';
+    ovLoading = Graph.recentPhotos(OV_DAYS)
+      .then(rows => { ov = { rows, loaded: Date.now() }; })
+      .catch(e => { toast('Übersicht konnte nicht geladen werden: ' + (e.message || e)); })
+      .finally(() => { ovLoading = null; renderOverview(); });
+  }
+  return ovLoading;
+}
+function renderOverview() {
+  const lastKey = C.steps[C.steps.length - 1].key;
+  const q = $('lSearch').value.replace(/\D/g, '');
+  let os = ovOrders().sort((a, b) => b.last - a.last);
+  if (ovFilter === 'open') os = os.filter(e => !e.steps.has(lastKey));
+  if (ovFilter === 'done') os = os.filter(e => e.steps.has(lastKey));
+  if (q) os = os.filter(e => e.o.replace(/\D/g, '').includes(q));
+  $('lInfo').textContent = ov ? 'Letzte ' + OV_DAYS + ' Tage · Stand ' + new Date(ov.loaded).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) : 'Nicht geladen';
+  $('list').innerHTML = os.length ? os.map(e => `<button class="ord" data-o="${esc(e.o)}">
+      <div class="t"><b>${esc(e.o)}</b><span>${e.steps.size}/${C.steps.length} · ${ago(e.last)}</span></div>
+      <div class="pills">${C.steps.map(s => `<span class="pill ${e.steps.has(s.key) ? 'ok' : ''}">${e.steps.has(s.key) ? '✓ ' : ''}${esc(s.short || s.name)}</span>`).join('')}</div>
+    </button>`).join('')
+    : `<div class="lempty">${ov ? 'Keine Aufträge gefunden.' : ''}</div>`;
+}
+
 // ---- Auftrag und Schritt ----
 function openOrder(o) {
   if (!isValid(o)) { toast('Ungültige Nummer – nur AB-Auftragsnummern (z. B. AB26-00050).'); return; }
@@ -148,9 +206,9 @@ function openOrder(o) {
   order = o; $('manual').value = ''; $('go').disabled = true;
   remember(o);
   $('oNo').textContent = o;
-  const d = doneSteps(o);
+  const d = [...new Set(doneSteps(o).concat(ovSteps(o)))];
   $('steps').innerHTML = C.steps.map((s, i) => `<button class="step ${d.includes(s.key) ? 'done' : ''}" data-k="${s.key}">
-      <span><b>${esc(s.name)}</b><small>${esc(s.hint)}${d.includes(s.key) ? ' · heute schon fotografiert' : ''}</small></span>
+      <span><b>${esc(s.name)}</b><small>${esc(s.hint)}${d.includes(s.key) ? ' · schon fotografiert' : ''}</small></span>
       <span class="n">${d.includes(s.key) ? '✓' : i + 1}</span></button>`).join('');
   show('order', true);
   Auth.getToken().catch(() => {}); // Anmeldung rechtzeitig erneuern
@@ -220,6 +278,7 @@ async function uploadAll() {
       p.done = true; renderShot();
     }
     remember(order, step.key);
+    if (ov) ov.rows.push({ o: order, step: step.name, at: new Date() });
     const cnt = photos.length;
     $('dTxt').textContent = `${cnt} Foto${cnt > 1 ? 's' : ''} bei ${order} · ${step.name}` + (metaWarn ? ' (Hinweis: Spalten konnten nicht gesetzt werden)' : '');
     $('dLink').hidden = true;
@@ -254,9 +313,17 @@ $('manual').addEventListener('keydown', e => { if (e.key === 'Enter') $('go').cl
 $('ocrBtn').addEventListener('click', () => {
   const v = scanVideo();
   if (!v) { camFailed('Kamera nicht bereit.'); return; }
-  // Ausschnitt etwas größer als der Scan-Rahmen: 85 % Breite, mittig
-  const h = Math.min(1, 0.55 * Math.min(v.videoWidth, v.videoHeight) / v.videoHeight);
-  ocrRead(v, { x: 0.075, y: (1 - h) / 2, w: 0.85, h });
+  // Gelben Rahmen auf dem Bildschirm in Video-Koordinaten umrechnen (Video füllt die Box, "cover")
+  const box = document.querySelector('.readerbox').getBoundingClientRect();
+  const fr = document.querySelector('.frame').getBoundingClientRect();
+  const vw = v.videoWidth, vh = v.videoHeight, k = Math.max(box.width / vw, box.height / vh);
+  const ox = (vw - box.width / k) / 2, oy = (vh - box.height / k) / 2;
+  const pad = 0.15; // etwas Rand um den Rahmen mitnehmen
+  const fx = fr.left - box.left - fr.width * pad / 2, fy = fr.top - box.top - fr.height * pad;
+  const crop = { x: (ox + fx / k) / vw, y: (oy + fy / k) / vh, w: fr.width * (1 + pad) / k / vw, h: fr.height * (1 + 2 * pad) / k / vh };
+  crop.x = Math.max(0, crop.x); crop.y = Math.max(0, crop.y);
+  crop.w = Math.min(1 - crop.x, crop.w); crop.h = Math.min(1 - crop.y, crop.h);
+  ocrRead(v, crop);
 });
 $('ocrFile').addEventListener('change', e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
@@ -267,6 +334,16 @@ $('ocrFile').addEventListener('change', e => {
 });
 $('ocrOpts').addEventListener('click', e => { const b = e.target.closest('[data-o]'); if (b) openOrder(b.dataset.o); });
 $('ocrAgain').addEventListener('click', hideOcr);
+$('tabs').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) { hist = []; show(b.dataset.t, false); } });
+$('lRefresh').addEventListener('click', () => loadOverview(true));
+$('lFilter').addEventListener('click', e => {
+  const b = e.target.closest('[data-f]'); if (!b) return;
+  ovFilter = b.dataset.f;
+  $('lFilter').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+  renderOverview();
+});
+$('lSearch').addEventListener('input', renderOverview);
+$('list').addEventListener('click', e => { const b = e.target.closest('[data-o]'); if (b) { openOrder(b.dataset.o); hist = ['list']; } });
 $('recent').addEventListener('click', e => { const b = e.target.closest('[data-o]'); if (b) openOrder(b.dataset.o); });
 $('wrong').addEventListener('click', () => { hist = []; show('scan', false); });
 $('steps').addEventListener('click', e => {
@@ -284,6 +361,7 @@ $('prev').addEventListener('click', e => {
 $('save').addEventListener('click', uploadAll);
 $('again').addEventListener('click', () => { openOrder(order); hist = ['scan']; });
 $('next').addEventListener('click', () => { order = null; hist = []; show('scan', false); });
+// Beim Start der Übersicht im Hintergrund laden, damit Schritte schon markiert sind
 $('back').addEventListener('click', () => {
   if (busy) return;
   if (photos.some(p => !p.done) && $('v-shot').classList.contains('on')) {
@@ -307,7 +385,9 @@ $('ver').textContent = 'Version ' + (C.appVersion || '?') + (DEMO ? ' · Demo' :
     $('who').textContent = u.name || u.preferred_username || 'Konto';
     $('who').hidden = false;
     show('scan', false);
+    loadOverview(false);
   } else {
+    document.body.classList.add('notabs');
     show('login', false);
   }
 })();
