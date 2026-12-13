@@ -54,10 +54,24 @@ clientId: '<Anwendungs-ID>',
 sharepointHost: 'jullienaam.sharepoint.com',
 sitePath: '/sites/Produktion',
 library: 'Produktionsfotos',
-orderPattern: ''   // zie hieronder
+orderPattern: 'AB\\d{2}-\\d{5}'
 ```
 
-**orderPattern**: als de barcode meer bevat dan alleen het ordernummer (bijvoorbeeld `VA-104518/1`), haalt een patroon zoals `'VA-?\\d+'` het nummer eruit. Leeg laten betekent dat de hele barcode als ordernummer wordt gebruikt.
+**orderPattern**: het enige toegestane formaat voor ordernummers (nu AB + 2 cijfers + streepje + 5 cijfers, bijvoorbeeld `AB26-00050`). Andere nummers worden geweigerd, of ze nu gescand, gelezen of ingetypt zijn. Foto's met een ongeldig nummer worden ook niet geüpload.
+
+## Nummer lezen (tekstherkenning)
+
+- **Nummer lesen**: houd het AB-nummer in het kader en tik op de knop. De app leest het nummer van het camerabeeld en vraagt ter controle *„stimmt sie?"*.
+- Werkt de live camera niet, dan verschijnt **Laufzettel fotografieren**. De app leest het nummer dan uit de foto.
+- **Intypen**: AB staat er al voor. Je typt alleen 7 cijfers; het streepje komt er vanzelf bij.
+- De herkenning (Tesseract.js) draait op de telefoon zelf. Bij de eerste keer wordt ± 5 MB van cdn.jsdelivr.net geladen.
+
+## Updates en testen
+
+- `main` = de versie voor de werkvloer (GitHub Pages).
+- `test` = de testversie. Probeer die in demomodus via
+  `https://raw.githack.com/outdoorqueen-produktion/produktions-fotos/test/index.html?demo`
+- Onderin de app staat het versienummer. Bij een nieuwe versie wordt `appVersion` in `config.js` en `?v=` in `index.html` verhoogd, zodat telefoons de nieuwe bestanden ophalen.
 
 ## Testen op de telefoon
 

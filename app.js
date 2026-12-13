@@ -47,7 +47,7 @@ function remember(o, k) {
 function doneSteps(o) { const today = new Date().toDateString(); const e = recent().find(x => x.o === o && x.day === today); return e ? e.steps : []; }
 function renderRecent() {
   const today = new Date().toDateString();
-  const r = recent().filter(x => x.day === today);
+  const r = recent().filter(x => x.day === today && isValid(x.o));
   $('recentWrap').hidden = !r.length;
   $('recent').innerHTML = r.map(x => {
     const s = C.steps.filter(st => x.steps.includes(st.key)).map(st => st.name).join(', ');
@@ -55,21 +55,56 @@ function renderRecent() {
   }).join('');
 }
 
-// ---- Barcode-Scanner ----
+// ---- Auftragsnummer prüfen: NUR das Format aus config.js wird akzeptiert ----
+const VALID = new RegExp('^(?:' + C.orderPattern + ')$');
+const isValid = o => VALID.test(String(o || ''));
 function normalize(raw) {
-  let s = String(raw || '').trim().replace(/^\*+|\*+$/g, '').toUpperCase();
-  if (C.orderPattern) {
-    const m = s.match(new RegExp(C.orderPattern, 'i'));
-    if (!m) return null;
-    s = (m[1] || m[0]).toUpperCase();
-  }
-  return s.length >= 3 ? s : null;
+  const s = String(raw || '').trim().replace(/^\*+|\*+$/g, '').toUpperCase();
+  const m = s.match(new RegExp(C.orderPattern));
+  return m && isValid(m[0]) ? m[0] : null;
 }
+
+// ---- Eintippen: "AB" steht fest davor, nur Ziffern, Bindestrich automatisch ----
+function manualDigits() { return $('manual').value.replace(/\D/g, '').slice(0, 7); }
+function formatManual() {
+  const d = manualDigits();
+  $('manual').value = d.length > 2 ? d.slice(0, 2) + '-' + d.slice(2) : d;
+  $('go').disabled = d.length !== 7;
+}
+function manualOrder() { const d = manualDigits(); return d.length === 7 ? normalize('AB' + d.slice(0, 2) + '-' + d.slice(2)) : null; }
+
+// ---- Texterkennung ----
+let ocrBusy = false;
+async function ocrRead(src, crop) {
+  if (ocrBusy) return;
+  ocrBusy = true;
+  const b = $('ocrBtn'); b.disabled = true; b.textContent = 'Wird gelesen …';
+  try {
+    const found = (await OCR.read(src, crop)).filter(isValid);
+    if (!found.length) { toast('Keine Auftragsnummer erkannt. Näher ran, gerade halten, gutes Licht.'); return; }
+    if (navigator.vibrate) navigator.vibrate(60);
+    showOcr(found);
+  } catch (e) {
+    toast((e && e.message) || 'Texterkennung fehlgeschlagen. Bitte Nummer eintippen.');
+  } finally {
+    ocrBusy = false; b.disabled = false; b.textContent = 'Nummer lesen';
+  }
+}
+function showOcr(found) {
+  $('ocrLbl').textContent = found.length > 1 ? 'Mehrere Nummern erkannt – welche ist richtig?' : 'Erkannte Auftragsnummer – stimmt sie?';
+  $('ocrOpts').innerHTML = found.map(o => `<h2 class="ono">${esc(o)}</h2><button class="big save" data-o="${esc(o)}">${found.length > 1 ? 'Diese' : 'Ja, stimmt'}</button>`).join('');
+  $('ocrBox').hidden = false;
+}
+function hideOcr() { $('ocrBox').hidden = true; }
+function scanVideo() { const v = document.querySelector('#reader video'); return v && v.videoWidth ? v : null; }
+
+// ---- Barcode-Scanner ----
 
 async function startScanner() {
   renderRecent();
   if (scanning) return;
-  if (!window.Html5Qrcode) { $('camHint').textContent = 'Scanner nicht geladen. Bitte Nummer eintippen.'; return; }
+  if (window.OCR) OCR.preload();
+  if (!window.Html5Qrcode) { camFailed('Scanner nicht geladen.'); return; }
   try {
     if (!scanner) {
       const F = window.Html5QrcodeSupportedFormats;
@@ -81,18 +116,24 @@ async function startScanner() {
     }
     scanning = true;
     await scanner.start({ facingMode: 'environment' },
-      { fps: 10, qrbox: (w, h) => ({ width: Math.floor(w * 0.85), height: Math.floor(Math.min(h, w) * 0.45) }) },
+      { fps: 10, videoConstraints: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }, qrbox: (w, h) => ({ width: Math.floor(w * 0.85), height: Math.floor(Math.min(h, w) * 0.45) }) },
       txt => {
         const o = normalize(txt);
-        if (!o) { toast('Barcode erkannt, aber keine gültige Auftragsnummer: ' + txt); return; }
+        if (!o) { toast('Ungültige Nummer – nur AB-Auftragsnummern (z. B. AB26-00050).'); return; }
         if (navigator.vibrate) navigator.vibrate(80);
         openOrder(o);
       }, () => {});
-    $('camHint').textContent = 'Barcode auf dem Laufzettel in den Rahmen halten.';
+    $('camHint').textContent = 'Auftragsnummer (AB26-…) oder Barcode in den Rahmen halten.';
+    $('ocrBtn').hidden = false; $('ocrPhoto').hidden = true;
   } catch (e) {
     scanning = false;
-    $('camHint').textContent = 'Kamera nicht verfügbar (' + (e.message || e) + '). Bitte Nummer eintippen oder Kamera-Zugriff erlauben.';
+    camFailed('Kamera nicht verfügbar (' + (e.message || e) + ').');
   }
+}
+// Ohne Live-Kamera: Laufzettel als Foto aufnehmen und daraus lesen
+function camFailed(msg) {
+  $('camHint').textContent = msg + ' Laufzettel fotografieren oder Nummer eintippen.';
+  $('ocrBtn').hidden = true; $('ocrPhoto').hidden = false;
 }
 async function stopScanner() {
   if (!scanner || !scanning) return;
@@ -102,7 +143,9 @@ async function stopScanner() {
 
 // ---- Auftrag und Schritt ----
 function openOrder(o) {
-  order = o; $('manual').value = '';
+  if (!isValid(o)) { toast('Ungültige Nummer – nur AB-Auftragsnummern (z. B. AB26-00050).'); return; }
+  hideOcr();
+  order = o; $('manual').value = ''; $('go').disabled = true;
   remember(o);
   $('oNo').textContent = o;
   const d = doneSteps(o);
@@ -160,6 +203,7 @@ function renderShot() {
 
 async function uploadAll() {
   if (busy) return;
+  if (!isValid(order)) { toast('Ungültige Auftragsnummer. Bitte neu scannen.'); return; }
   busy = true; $('back').hidden = true; renderShot();
   const st = $('status'); st.classList.remove('bad');
   const note = $('note').value.trim();
@@ -204,8 +248,25 @@ $('who').addEventListener('click', () => {
   $('who').dataset.armed = '1';
   $('who')._t = setTimeout(() => { delete $('who').dataset.armed; $('who').textContent = u.name || u.preferred_username || 'Konto'; }, 3000);
 });
-$('go').addEventListener('click', () => { const o = normalize($('manual').value); if (o) openOrder(o); else toast('Bitte eine Auftragsnummer eingeben.'); });
+$('go').addEventListener('click', () => { const o = manualOrder(); if (o) openOrder(o); else toast('Bitte 7 Ziffern eingeben, z. B. 26-00050.'); });
+$('manual').addEventListener('input', formatManual);
 $('manual').addEventListener('keydown', e => { if (e.key === 'Enter') $('go').click(); });
+$('ocrBtn').addEventListener('click', () => {
+  const v = scanVideo();
+  if (!v) { camFailed('Kamera nicht bereit.'); return; }
+  // Ausschnitt etwas größer als der Scan-Rahmen: 85 % Breite, mittig
+  const h = Math.min(1, 0.55 * Math.min(v.videoWidth, v.videoHeight) / v.videoHeight);
+  ocrRead(v, { x: 0.075, y: (1 - h) / 2, w: 0.85, h });
+});
+$('ocrFile').addEventListener('change', e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const url = URL.createObjectURL(f), img = new Image();
+  img.onload = () => { ocrRead(img).finally(() => URL.revokeObjectURL(url)); };
+  img.onerror = () => { URL.revokeObjectURL(url); toast('Foto konnte nicht gelesen werden'); };
+  img.src = url;
+});
+$('ocrOpts').addEventListener('click', e => { const b = e.target.closest('[data-o]'); if (b) openOrder(b.dataset.o); });
+$('ocrAgain').addEventListener('click', hideOcr);
 $('recent').addEventListener('click', e => { const b = e.target.closest('[data-o]'); if (b) openOrder(b.dataset.o); });
 $('wrong').addEventListener('click', () => { hist = []; show('scan', false); });
 $('steps').addEventListener('click', e => {
@@ -236,6 +297,7 @@ $('back').addEventListener('click', () => {
 window.addEventListener('beforeunload', e => { if (photos.some(p => !p.done)) { e.preventDefault(); e.returnValue = ''; } });
 
 // ---- Start ----
+$('ver').textContent = 'Version ' + (C.appVersion || '?') + (DEMO ? ' · Demo' : '');
 (async () => {
   try {
     await Auth.handleRedirect();

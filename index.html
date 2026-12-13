@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=1.1.0">
 </head>
 <body>
 <div class="app">
@@ -40,15 +40,27 @@
     <section class="view" id="v-scan">
       <div class="scan">
         <div id="reader" class="reader"></div>
-        <p class="hint" id="camHint">Barcode auf dem Laufzettel in den Rahmen halten.</p>
+        <p class="hint" id="camHint">Auftragsnummer (AB26-…) oder Barcode in den Rahmen halten.</p>
+        <button class="big" id="ocrBtn">Nummer lesen</button>
+        <label class="ghostbtn dark cam" id="ocrPhoto" hidden>Laufzettel fotografieren
+          <input type="file" accept="image/*" capture="environment" id="ocrFile">
+        </label>
         <div class="or">
-          <input id="manual" autocomplete="off" autocapitalize="characters" placeholder="Nummer eintippen" aria-label="Auftragsnummer">
-          <button id="go">OK</button>
+          <span class="pre">AB</span>
+          <input id="manual" autocomplete="off" inputmode="numeric" placeholder="26-00050" aria-label="Auftragsnummer ohne AB">
+          <button id="go" disabled>OK</button>
         </div>
       </div>
       <div id="recentWrap" hidden>
         <p class="sub">Zuletzt auf diesem Gerät</p>
         <div class="chips" id="recent"></div>
+      </div>
+      <div class="sheet" id="ocrBox" hidden>
+        <div class="card center">
+          <div class="lbl" id="ocrLbl">Erkannte Auftragsnummer</div>
+          <div id="ocrOpts"></div>
+          <button class="ghostbtn" id="ocrAgain">Nochmal lesen</button>
+        </div>
       </div>
     </section>
 
@@ -94,14 +106,16 @@
       <button class="big" id="next">Nächsten Laufzettel scannen</button>
     </section>
   </main>
+  <p class="ver" id="ver"></p>
   <div class="toast" id="toast" role="status"></div>
   <div class="demo" id="demoBar" hidden>Demo-Modus: es wird nichts hochgeladen</div>
 </div>
 
-<script src="config.js"></script>
-<script src="auth.js"></script>
-<script src="graph.js"></script>
+<script src="config.js?v=1.1.0"></script>
+<script src="auth.js?v=1.1.0"></script>
+<script src="graph.js?v=1.1.0"></script>
+<script src="ocr.js?v=1.1.0"></script>
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="app.js"></script>
+<script src="app.js?v=1.1.0"></script>
 </body>
 </html>
